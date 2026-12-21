@@ -1,0 +1,300 @@
+{
+  "info": {
+    "name": "Гостиница «Панорама» — API",
+    "description": "Коллекция запросов и тестов API информационной системы гостиницы «Панорама» (Приложение 2 ТЗ).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "manager_user", "value": "manager" },
+    { "key": "manager_password", "value": "12345" },
+    { "key": "observer_user", "value": "observer" },
+    { "key": "observer_password", "value": "12345" },
+    { "key": "order_id", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "GET /api/products без авторизации — 401",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "noauth" },
+            "url": "{{baseUrl}}/api/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Код 401\", () => pm.response.to.have.status(401));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Сообщение о необходимости аутентификации\", () => pm.expect(body.error).to.eql(\"Требуется аутентификация\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/products — список позиций с ценами",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{manager_user}}", "type": "string" },
+                { "key": "password", "value": "{{manager_password}}", "type": "string" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "const products = pm.response.json();",
+                  "pm.test(\"5 услуг с ценами\", () => pm.expect(products.length).to.eql(5));",
+                  "pm.test(\"Цена проживания стандарт 3218.60\", () => {",
+                  "  const stay = products.find(p => p.name.startsWith(\"Проживание стандарт\"));",
+                  "  pm.expect(stay.price).to.eql(3218.6);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Customers",
+      "item": [
+        {
+          "name": "GET /api/customers — ФИО «Фамилия И.»",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{observer_user}}", "type": "string" },
+                { "key": "password", "value": "{{observer_password}}", "type": "string" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/customers"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "const customers = pm.response.json();",
+                  "pm.test(\"8 клиентов\", () => pm.expect(customers.length).to.eql(8));",
+                  "pm.test(\"ФИО в формате Фамилия И.\", () => {",
+                  "  customers.forEach(c => pm.expect(c.name).to.match(/^[А-Яа-яЁё-]+ [А-Я]\\.$/));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "POST /api/orders (observer) — 403",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{observer_user}}", "type": "string" },
+                { "key": "password", "value": "{{observer_password}}", "type": "string" }
+              ]
+            },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"client_id\": 1, \"check_in\": \"08.11.2026\", \"check_out\": \"13.11.2026\", \"items\": [{\"service_id\": 1, \"quantity\": 5}]}"
+            },
+            "url": "{{baseUrl}}/api/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Код 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/orders (manager) — создание заказа",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{manager_user}}", "type": "string" },
+                { "key": "password", "value": "{{manager_password}}", "type": "string" }
+              ]
+            },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"client_id\": 1, \"check_in\": \"08.11.2026\", \"check_out\": \"13.11.2026\", \"items\": [{\"service_id\": 1, \"quantity\": 5}, {\"service_id\": 4, \"quantity\": 5}, {\"service_id\": 3, \"quantity\": 2}, {\"service_id\": 5, \"quantity\": 1}]}"
+            },
+            "url": "{{baseUrl}}/api/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Код 201\", () => pm.response.to.have.status(201));",
+                  "const order = pm.response.json();",
+                  "pm.collectionVariables.set(\"order_id\", order.id);",
+                  "pm.test(\"Даты в формате ДД.ММ.ГГГГ\", () => {",
+                  "  pm.expect(order.check_in).to.match(/^\\d{2}\\.\\d{2}\\.\\d{4}$/);",
+                  "  pm.expect(order.check_out).to.match(/^\\d{2}\\.\\d{2}\\.\\d{4}$/);",
+                  "});",
+                  "pm.test(\"ФИО в формате Фамилия И.\", () => {",
+                  "  pm.expect(order.client).to.match(/^[А-Яа-яЁё-]+ [А-Я]\\.$/);",
+                  "});",
+                  "pm.test(\"Число суток = 5\", () => pm.expect(order.nights).to.eql(5));",
+                  "pm.test(\"Стоимость проживания за весь период\", () => {",
+                  "  const stay = order.items.find(i => i.service.startsWith(\"Проживание\"));",
+                  "  pm.expect(stay.total).to.eql(Math.round(stay.price_per_night * order.nights * 100) / 100);",
+                  "  pm.expect(stay.total).to.eql(16093);",
+                  "});",
+                  "pm.test(\"Полная стоимость заказа 37386.30\", () => {",
+                  "  const sum = order.items.reduce((acc, i) => acc + i.total, 0);",
+                  "  pm.expect(Math.round(sum * 100) / 100).to.eql(order.total);",
+                  "  pm.expect(order.total).to.eql(37386.3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/orders/{id} — заказ с позициями",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{manager_user}}", "type": "string" },
+                { "key": "password", "value": "{{manager_password}}", "type": "string" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/orders/{{order_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "const order = pm.response.json();",
+                  "pm.test(\"Позиции и итоговая стоимость\", () => {",
+                  "  pm.expect(order.items.length).to.eql(4);",
+                  "  pm.expect(order.total).to.eql(37386.3);",
+                  "});",
+                  "pm.test(\"Даты и ФИО по правилам 2 и 3\", () => {",
+                  "  pm.expect(order.check_in).to.match(/^\\d{2}\\.\\d{2}\\.\\d{4}$/);",
+                  "  pm.expect(order.check_out).to.match(/^\\d{2}\\.\\d{2}\\.\\d{4}$/);",
+                  "  pm.expect(order.client).to.match(/^[А-Яа-яЁё-]+ [А-Я]\\.$/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/orders/{id}/total — полная стоимость",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{manager_user}}", "type": "string" },
+                { "key": "password", "value": "{{manager_password}}", "type": "string" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/orders/{{order_id}}/total"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Стоимость проживания и полная стоимость\", () => {",
+                  "  pm.expect(data.nights).to.eql(5);",
+                  "  pm.expect(data.stay_total).to.eql(16093);",
+                  "  pm.expect(data.total).to.eql(37386.3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "GET /api/report/summary — сводка за период",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{manager_user}}", "type": "string" },
+                { "key": "password", "value": "{{manager_password}}", "type": "string" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/report/summary?from=01.11.2026&to=31.12.2026"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "const summary = pm.response.json();",
+                  "pm.test(\"Сводка содержит заказы и выручку\", () => {",
+                  "  pm.expect(summary.orders_count).to.be.at.least(1);",
+                  "  pm.expect(summary.revenue).to.be.at.least(37386.3);",
+                  "  pm.expect(summary.by_status).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
